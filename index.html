@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZME airspace preview</title>
+<meta name="claude:search" content="Interactive preview map of the ZME (Memphis Center) VATGlasses airspace data. Choose which controller positions are online, the altitude and the runway flow, and the map colours each sector by who works it. Click a sector for its altitude bands and takeover order. Sector map, airspace viewer, controller coverage map.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111418,#eef1f5);--soft:light-dark(#5a626d,#a3acb8);--line:light-dark(#d5dae0,#2c333d);--field:light-dark(#f1f3f5,#191e26);--on:light-dark(#111418,#eef1f5);--onink:light-dark(#fff,#0e1116)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,sans-serif;overflow-x:clip}
+header,main{max-width:1500px;margin:auto;padding-inline:max(16px,2vw)}
+header{padding-block:18px 10px;display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline}
+h1{font-size:32px;line-height:1.05;font-weight:800;margin:0}
+h2{font-size:17px;font-weight:800;margin:0 0 8px}
+p{margin:0}.soft{color:var(--soft);font-size:14px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;padding-bottom:32px;align-items:start}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+#map{display:block;width:100%;height:min(68vh,720px);background:var(--field);touch-action:none;cursor:grab;border-radius:6px}
+#map path{stroke:#111418;stroke-width:1;vector-effect:non-scaling-stroke;fill-opacity:.82;cursor:pointer}
+#map path.none{fill:transparent;stroke:var(--soft);stroke-dasharray:3 3}
+#map path.sel{stroke-width:3.5}
+#map text{fill:#111418;stroke:#fff;paint-order:stroke;font-weight:800;text-anchor:middle;dominant-baseline:middle;pointer-events:none}
+#map text.ap{fill:var(--ink);stroke:var(--field);font-weight:600}
+#map circle{fill:var(--ink);pointer-events:none}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select{font:inherit;font-size:16px;min-height:44px;padding:0 13px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;cursor:pointer}
+button[aria-pressed=true]{background:var(--on);color:var(--onink);border-color:var(--on)}
+:focus-visible{outline:3px solid #0a5cff;outline-offset:2px}
+section{padding-block:14px;border-top:1px solid var(--line)}
+aside section:first-child{border:0;padding-top:0}
+#alt{width:100%;height:44px;accent-color:var(--on)}
+#altv{font-size:26px;font-weight:800;line-height:1}
+#pos button{min-width:52px;padding:0 9px}
+#pos h3{font-size:14px;font-weight:600;color:var(--soft);margin:10px 0 6px}
+.sw{display:inline-block;width:16px;height:16px;border:1px solid #111418;border-radius:3px;flex:none}
+ul{list-style:none;margin:0;padding:0}li{display:flex;gap:8px;align-items:center;padding:3px 0}
+li span:last-child{margin-left:auto;font-variant-numeric:tabular-nums}
+#bar{margin:12px 0}
+</style>
+</head>
+<body>
+<header><h1>ZME airspace preview</h1><p class="soft">Reads the VATGlasses files in data/zme. Independent preview, not the VATGlasses site.</p></header>
+<main>
+<div>
+  <div class="row" id="presets" style="margin-bottom:12px"></div>
+  <svg id="map" role="img" aria-label="ZME sector map"><text x="50%" y="50%">Loading data…</text></svg>
+  <div class="row" id="bar">
+    <button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button>
+    <button data-v="all">All</button><button data-v="M03">M03</button><button data-v="BNA">BNA</button><button data-v="FSM">FSM/FYV</button>
+  </div>
+  <section>
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0"><label for="alt">Altitude</label></h2><span id="altv"></span></div>
+    <input id="alt" type="range" min="0" max="450" step="5" value="300">
+    <div class="row" id="alts"></div>
+  </section>
+  <section><h2>Runway configuration</h2><div class="row" id="rwy"></div></section>
+</div>
+<aside>
+  <section><h2>Selected sector</h2><div id="info" aria-live="polite"><p class="soft">Select a sector on the map to see who works it, its altitudes and its takeover order.</p></div></section>
+  <section><h2>Working at this altitude</h2><ul id="own"></ul></section>
+  <section id="pos"><h2>Online positions</h2><div class="row"><button id="allon">All on</button><button id="alloff">All off</button></div><div id="plist"></div></section>
+</aside>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const dms=s=>{const n=s[0]==='-',t=s.replace('-',''),v=+t.slice(0,-4)+t.slice(-4,-2)/60+t.slice(-2)/3600;return n?-v:v};
+const K=Math.cos(35*Math.PI/180),X=lon=>(lon+95.7)*K*100,Y=lat=>(37.8-lat)*100;
+const FULL=[-10,-10,880,660];
+const VIEWS={all:FULL,M03:[X(-91.1),Y(35.85),X(-88.9)-X(-91.1),170],BNA:[X(-87.8),Y(37),X(-85.6)-X(-87.8),175],FSM:[X(-95.7),Y(36.95),X(-93)-X(-95.7),235]};
+const G={LO:'05 07 03 04 01 02 15 65 66 67 41 40 60 12 13 14 42',HI:'25 26 22 27 21 28 44 45 46 62 63 30 31',UH:'33 34 19 35 20 43 61 32'};
+const NAMES={LO:'Low (to FL230)',HI:'High (FL240–340)',UH:'Ultra high (FL350 and above)',APP:'Approach'};
+const PRE={'22 only':['22'],'22+63':['22','63'],'3-way':['22','63','46'],'4-way':['22','63','46','44'],'LO/HI/UH':['05','22','33'],'LO/HI/UH 4-way':'05 15 13 01 22 63 45 31 33 20 61 32'.split(' ')};
+let A,P,O,on=new Set(PRE['4-way']),alt=200,sel=null,vb=[...FULL],blocks=[],run={},moved=false;
+const hex=k=>P[k].colours[0].hex,freq=k=>P[k].frequency||'any frequency';
+const owner=k=>O[k].find(x=>on.has(x));
+const fl=v=>v>=180?'FL'+v:v?(v*100).toLocaleString('en-US')+' ft':'SFC';
+const live=b=>b.r.every(r=>[].concat(r.runway).includes(run[r.icao]));
+function view(){const s=$('map');s.setAttribute('viewBox',vb.join(' '));const w=s.clientWidth||700,h=s.clientHeight||500,u=1/Math.min(w/vb[2],h/vb[3]);
+  s.querySelectorAll('text').forEach(t=>{const f=t.classList.contains('ap')?11:13;t.setAttribute('font-size',f*u);t.setAttribute('stroke-width',3*u);if(t.classList.contains('ap'))t.setAttribute('y',+t.dataset.y+11*u)});
+  s.querySelectorAll('circle').forEach(c=>c.setAttribute('r',2.5*u))}
+function draw(){
+  const vis=blocks.filter(b=>b.lo<=alt&&alt<=b.hi&&live(b)),big={},used={};
+  for(const b of vis){if(!big[b.k]||b.area>big[b.k].area)big[b.k]=b;const o=owner(b.k);if(o)(used[o]=used[o]||new Set).add(b.k)}
+  $('map').innerHTML=vis.map(b=>{const o=owner(b.k);return `<path data-k="${esc(b.k)}" d="${b.d}" class="${o?'':'none'}${b.k===sel?' sel':''}"${o?` fill="${esc(hex(o))}"`:''}><title>${esc(A.airspace[b.k].id)}</title></path>`}).join('')
+   +Object.values(big).map(b=>`<text x="${b.cx}" y="${b.cy}">${esc(b.k)}</text>`).join('')
+   +['KMEM','KBNA','KLIT','KJAN','KHSV','KXNA','KFSM'].map(i=>{const [a,c]=A.airports[i].coord;return `<circle cx="${X(c)}" cy="${Y(a)}"/><text class="ap" x="${X(c)}" data-y="${Y(a)}">${i.slice(1)}</text>`}).join('');
+  view();
+  $('altv').textContent=fl(alt);
+  $('own').innerHTML=Object.entries(used).map(([o,s])=>`<li><i class="sw" style="background:${esc(hex(o))}"></i><span><b>${esc(o)}</b> ${esc(P[o].callsign)}, ${s.size} ${s.size>1?'sectors':'sector'}</span><span>${esc(freq(o))}</span></li>`).join('')||'<li class="soft">No position online</li>';
+  document.querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed',on.has(b.dataset.p)));
+  document.querySelectorAll('[data-pre]').forEach(b=>{const s=PRE[b.dataset.pre];b.setAttribute('aria-pressed',s.length===on.size&&s.every(x=>on.has(x)))});
+  if(sel){const o=owner(sel),bands=[...new Set(blocks.filter(b=>b.k===sel&&live(b)).sort((a,b)=>a.lo-b.lo||a.hi-b.hi).map(b=>fl(b.lo)+' – '+(b.hi>=999?'UNL':fl(b.hi))))];
+    $('info').innerHTML=`<p><b>${esc(sel)} ${esc(A.airspace[sel].id)}</b></p><p>${o?`Worked by <b>${esc(o)}</b> (${esc(P[o].callsign)} ${esc(freq(o))})`:'Uncovered'}</p><p class="soft">Altitudes: ${esc(bands.join('; '))}</p><p class="soft">Takeover order: ${O[sel].slice(0,12).map(x=>x===o?`<b style="color:var(--ink)">${esc(x)}</b>`:esc(x)).join(' → ')}${O[sel].length>12?' → …':''}</p>`}
+}
+function zoom(f,cx=vb[0]+vb[2]/2,cy=vb[1]+vb[3]/2){const w=Math.min(1400,Math.max(25,vb[2]*f));f=w/vb[2];vb=[cx-(cx-vb[0])*f,cy-(cy-vb[1])*f,w,vb[3]*f];view()}
+const at=e=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform($('map').getScreenCTM().inverse());return[p.x,p.y]};
+async function start(){
+  const get=u=>fetch(u).then(r=>{if(!r.ok)throw Error(u+' '+r.status);return r.json()});
+  let ps,ow;[A,ps,ow]=await Promise.all(['airspace.json','positions.json','ownership/default.json'].map(f=>get('data/zme/'+f)));P=ps.positions;O=ow.airspace;
+  for(const [k,a] of Object.entries(A.airspace))for(const s of a.sectors){
+    const q=s.points.map(([y,x])=>[X(dms(x)),Y(dms(y))]);let ar=0,cx=0,cy=0;q.forEach(([x,y],i)=>{const [u,v]=q[(i+1)%q.length],c=x*v-u*y;ar+=c;cx+=(x+u)*c;cy+=(y+v)*c});
+    blocks.push({k,lo:s.min||0,hi:s.max||999,r:s.runways||[],area:Math.abs(ar/2),cx:cx/3/ar,cy:cy/3/ar,d:'M'+q.map(p=>p.map(n=>n.toFixed(2)).join()).join('L')+'Z'})}
+  blocks.sort((a,b)=>b.area-a.area);
+  const rw=Object.entries(A.airports).filter(([,v])=>v.runways);
+  rw.forEach(([i,v])=>run[i]=v.runways[0]);
+  $('rwy').innerHTML=rw.map(([i,v])=>`<label for="r${i}">${i.slice(1)}</label><select id="r${i}" data-i="${i}">${v.runways.map(r=>`<option>${esc(r)}</option>`).join('')}</select>`).join('');
+  $('rwy').onchange=e=>{run[e.target.dataset.i]=e.target.value;draw()};
+  $('presets').innerHTML=Object.keys(PRE).map(n=>`<button data-pre="${n}">${n}</button>`).join('');
+  $('presets').onclick=e=>{const n=e.target.dataset.pre;if(n){on=new Set(PRE[n]);draw()}};
+  $('alts').innerHTML=[30,60,120,200,300,400].map(v=>`<button data-a="${v}">${fl(v)}</button>`).join('');
+  $('alts').onclick=e=>{if(e.target.dataset.a){alt=+e.target.dataset.a;$('alt').value=alt;draw()}};
+  $('alt').value=alt;$('alt').oninput=e=>{alt=+e.target.value;draw()};
+  const g={...Object.fromEntries(Object.entries(G).map(([k,v])=>[k,v.split(' ')])),APP:Object.keys(P).filter(k=>P[k].type!=='CTR')};
+  $('plist').innerHTML=Object.entries(g).map(([n,l])=>`<h3>${NAMES[n]}</h3><div class="row">${l.map(k=>`<button data-p="${esc(k)}" title="${esc(P[k].callsign+' '+freq(k))}">${esc(k)}</button>`).join('')}</div>`).join('');
+  $('plist').onclick=e=>{const k=e.target.dataset.p;if(k){on.has(k)?on.delete(k):on.add(k);draw()}};
+  $('allon').onclick=()=>{on=new Set(Object.keys(P));draw()};$('alloff').onclick=()=>{on.clear();draw()};
+  $('zin').onclick=()=>zoom(.7);$('zout').onclick=()=>zoom(1.4);
+  $('bar').addEventListener('click',e=>{const v=e.target.dataset.v;if(!v)return;vb=[...VIEWS[v]];if(v!=='all'){alt=60;$('alt').value=60;Object.keys(P).filter(k=>k.startsWith(v)).forEach(k=>on.add(k))}draw()});
+  const m=$('map'),pt=new Map();let last=null;
+  m.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.15:.87,...at(e))},{passive:false});
+  m.addEventListener('pointerdown',e=>{pt.set(e.pointerId,e);moved=false;last=null});
+  m.addEventListener('pointermove',e=>{const o=pt.get(e.pointerId);if(!o)return;
+    if(pt.size===1){if(!moved&&Math.hypot(e.clientX-o.clientX,e.clientY-o.clientY)<5)return;moved=true;const a=at(o),b=at(e);vb[0]+=a[0]-b[0];vb[1]+=a[1]-b[1];pt.set(e.pointerId,e);view()}
+    else{moved=true;pt.set(e.pointerId,e);const [p,q]=[...pt.values()],d=Math.hypot(p.clientX-q.clientX,p.clientY-q.clientY);if(last)zoom(last/d,...at({clientX:(p.clientX+q.clientX)/2,clientY:(p.clientY+q.clientY)/2}));last=d}});
+  for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{pt.delete(e.pointerId);last=null});
+  m.addEventListener('click',e=>{const k=e.target.dataset&&e.target.dataset.k;if(k&&!moved){sel=k;draw()}});
+  const ro=new ResizeObserver(view);ro.observe(m);draw();
+}
+start().catch(e=>{$('map').innerHTML='<text x="50%" y="50%" class="ap" data-y="0"></text>';$('info').textContent='Could not read the data: '+e.message});
+}
+</script>
+</body>
+</html>
