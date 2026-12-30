@@ -1,0 +1,58 @@
+{
+  "id": "HSV",
+  "short": "Huntsville",
+  "name": "Huntsville TRACON",
+  "prefixes": [
+    "HSV"
+  ],
+  "ceiling": 100,
+  "source": "Huntsville ATCT/TRACON SOP V2.1, 3-1 and Appendices; lines from the CRC maps HSV_NORTH and HSV_SOUTH",
+  "configs": [
+    {
+      "id": "S",
+      "name": "South flow",
+      "file": "south-flow.geojson"
+    },
+    {
+      "id": "N",
+      "name": "North flow",
+      "file": "north-flow.geojson"
+    }
+  ],
+  "positions": [
+    {
+      "code": "E",
+      "name": "East Radar",
+      "letter": "E",
+      "callsign": "HSV_E_APP",
+      "freq": "125.600",
+      "fallback": [
+        "W"
+      ]
+    },
+    {
+      "code": "W",
+      "name": "West Radar",
+      "letter": "W",
+      "callsign": "HSV_W_APP",
+      "freq": "118.050",
+      "fallback": [
+        "E"
+      ]
+    },
+    {
+      "code": "F",
+      "name": "Final Radar",
+      "letter": "F",
+      "callsign": "HSV_F_APP",
+      "freq": "118.750",
+      "fallback": [
+        "E",
+        "W"
+      ]
+    }
+  ],
+  "finals": [
+    "F"
+  ]
+}
