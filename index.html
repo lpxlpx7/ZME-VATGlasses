@@ -49,7 +49,7 @@ li span:last-child{margin-left:auto;font-variant-numeric:tabular-nums}
   <svg id="map" role="img" aria-label="ZME sector map"><text x="50%" y="50%">Loading data…</text></svg>
   <div class="row" id="bar">
     <button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button>
-    <button data-v="all">All</button><button data-v="M03">M03</button><button data-v="BNA">BNA</button><button data-v="FSM">FSM/FYV</button><button data-v="HSV">HSV</button>
+    <button data-v="all">All</button><button data-v="M03">M03</button><button data-v="BNA">BNA</button><button data-v="FSM">FSM/FYV</button><button data-v="HSV">HSV</button><button data-v="LIT">LIT</button>
   </div>
   <section>
     <div class="row" style="justify-content:space-between"><h2 style="margin:0"><label for="alt">Altitude</label></h2><span id="altv"></span></div>
@@ -70,7 +70,7 @@ const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#
 const dms=s=>{const n=s[0]==='-',t=s.replace('-',''),v=+t.slice(0,-4)+t.slice(-4,-2)/60+t.slice(-2)/3600;return n?-v:v};
 const K=Math.cos(35*Math.PI/180),X=lon=>(lon+95.7)*K*100,Y=lat=>(37.8-lat)*100;
 const FULL=[-10,-10,880,660];
-const VIEWS={all:FULL,M03:[X(-91.1),Y(35.85),X(-88.9)-X(-91.1),170],BNA:[X(-87.8),Y(37),X(-85.6)-X(-87.8),175],FSM:[X(-95.7),Y(36.95),X(-93)-X(-95.7),235],HSV:[X(-87.7),Y(35.25),X(-85.5)-X(-87.7),125]};
+const VIEWS={all:FULL,M03:[X(-91.1),Y(35.85),X(-88.9)-X(-91.1),170],BNA:[X(-87.8),Y(37),X(-85.6)-X(-87.8),175],FSM:[X(-95.7),Y(36.95),X(-93)-X(-95.7),235],HSV:[X(-87.7),Y(35.25),X(-85.5)-X(-87.7),125],LIT:[X(-93),Y(35.5),X(-91.1)-X(-93),165]};
 const G={LO:'05 07 03 04 01 02 15 65 66 67 41 40 60 12 13 14 42',HI:'25 26 22 27 21 28 44 45 46 62 63 30 31',UH:'33 34 19 35 20 43 61 32'};
 const NAMES={LO:'Low (to FL230)',HI:'High (FL240–340)',UH:'Ultra high (FL350 and above)',APP:'Approach'};
 const PRE={'22 only':['22'],'22+63':['22','63'],'3-way':['22','63','46'],'4-way':['22','63','46','44'],'LO/HI/UH':['05','22','33'],'LO/HI/UH 4-way':'05 15 13 01 22 63 45 31 33 20 61 32'.split(' ')};

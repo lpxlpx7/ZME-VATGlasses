@@ -1,6 +1,6 @@
 """Builds data/zme (airspace.json, positions.json, ownership/default.json).
 
-Inputs: tools/src (with the HSV position airspace) and a ZME Airspace Explorer checkout (SOP split rules, region pieces,
+Inputs: tools/src (with the HSV and LIT position airspace) and a ZME Airspace Explorer checkout (SOP split rules, region pieces,
 BNA/M03/FSM position airspace).
 Usage: python tools/build.py <airspace-explorer path>      Requires shapely >= 2.1.
 """
@@ -98,9 +98,9 @@ positions = {k: {'callsign': 'Memphis Center', 'frequency': crc[f'MEM_{k}_CTR'],
 WHITE = [{'hex': '#ffffff'}]
 TINTS = ['#ffffff', '#ffb3ba', '#bae1ff', '#baffc9', '#ffffba', '#e0bbff', '#ffd9a8']
 RUNWAYS = {'BNA': ('KBNA', {'N': '02', 'S': '20', '13': '13', '31': '31'}), 'M03': ('KMEM', {'N': '36', 'S': '18'}),
-           'FSM': ('KFSM', {'26': '26', '8': '08'}), 'HSV': ('KHSV', {'S': '18', 'N': '36'})}
+           'FSM': ('KFSM', {'26': '26', '8': '08'}), 'HSV': ('KHSV', {'S': '18', 'N': '36'}), 'LIT': ('KLIT', {'N': '04', 'S': '22'})}
 CATCH_ALL = {'BNA': [('BNAAPP', 'Approach', 'APP'), ('BNADEP', 'Departure', 'DEP')], 'M03': [('M03APP', 'Approach', 'APP'), ('M03DEP', 'Departure', 'DEP')],
-             'FSM': [('FSMAPP', 'Approach', 'APP')], 'HSV': [('HSVAPP', 'Approach', 'APP')]}
+             'FSM': [('FSMAPP', 'Approach', 'APP')], 'HSV': [('HSVAPP', 'Approach', 'APP')], 'LIT': [('LITAPP', 'Approach', 'APP')]}
 ownership = {k: v for k, v in center.items()}
 lo_ref = {k: unary_union([g for p, g in mine(LO, k)]) for k in center if STRATUM[k] == LO and k != '60'}
 def center_for(tracon):
@@ -212,8 +212,8 @@ def no_holes(p):
     x = round(p.interiors[0].centroid.x * 3600) / 3600; a, b, c, d = p.bounds
     return [r for h in (shapely.box(a, b, x, d), shapely.box(x, b, c, d)) for q in shapely.get_parts(p.intersection(h)) if q.geom_type == 'Polygon' for r in no_holes(q)]
 
-for fid in ('BNA', 'M03', 'FSM', 'HSV'): split(fid)
-for k, name, pre in [('LIT', 'Little Rock', 'LIT'), ('CBM', 'Columbus', 'CBM'), ('HOP', 'Campbell', 'HOP'),
+for fid in ('BNA', 'M03', 'FSM', 'HSV', 'LIT'): split(fid)
+for k, name, pre in [('CBM', 'Columbus', 'CBM'), ('HOP', 'Campbell', 'HOP'),
                      ('JAN', 'Jackson', 'JAN'), ('NMM', 'Meridian', 'NMM')]:
     positions[k] = {'callsign': f'{name} Approach', 'type': 'APP', 'pre': [pre], 'colours': WHITE}
     ownership[k] = uniq([k], center_for(k))
@@ -243,6 +243,6 @@ def write(name, parts, tab):
 write('airspace.json', {'airspace': (airspace, 5), 'groups': (src['groups'], 2), 'airports': (airports, 1)}, '    ')
 write('positions.json', {'positions': (positions, 1), 'callsigns': ({k: {'': v} for k, v in callsigns.items()}, 2)}, '  ')
 order = ['05 07 25 26 33 34 03 04 22 27 19 35 01 02 21 28 44 20 15 65 66 67 45 46 43 40 41 60 62 63 61 12 13 14 42 30 31 32'.split(), sorted(k for k in ownership if len(k) > 2)]
-write('ownership/default.json', {'name': ('<b>Default</b>', 0), 'description': ('Supports 2, 3, or 4-way lateral split at combined level and for LO/HI/UH configurations. BNA, M03, FSM and HSV by position.', 0),
+write('ownership/default.json', {'name': ('<b>Default</b>', 0), 'description': ('Supports 2, 3, or 4-way lateral split at combined level and for LO/HI/UH configurations. BNA, M03, FSM, HSV and LIT by position.', 0),
       'type': ('ownership', 0), 'airspace': ({k: ownership[k] for k in uniq(*order)}, 1), 'airports': (own_airports, 1)}, '  ')
 print(len(airspace), 'airspaces', sum(len(a['sectors']) for a in airspace.values()), 'blocks', len(positions), 'positions')

@@ -1,0 +1,78 @@
+{
+  "id": "LIT",
+  "short": "Little Rock",
+  "name": "Little Rock TRACON",
+  "prefixes": [
+    "LIT"
+  ],
+  "ceiling": 150,
+  "source": "Little Rock ATCT SOP V2.1, 5-1-1, 5-2 and Appendices; lines from the CRC maps LIT_NORTH FLOW DC, LIT_SOUTH FLOW DC and LIT_RH SPLIT",
+  "configs": [
+    {
+      "id": "N",
+      "name": "North flow",
+      "file": "north-flow.geojson"
+    },
+    {
+      "id": "S",
+      "name": "South flow",
+      "file": "south-flow.geojson"
+    }
+  ],
+  "positions": [
+    {
+      "code": "W",
+      "name": "Radar West",
+      "letter": "W",
+      "callsign": "LIT_W_APP",
+      "freq": "119.500",
+      "fallback": [
+        "E"
+      ]
+    },
+    {
+      "code": "E",
+      "name": "Radar East",
+      "letter": "E",
+      "callsign": "LIT_E_APP",
+      "freq": "135.400",
+      "fallback": [
+        "W"
+      ]
+    },
+    {
+      "code": "F",
+      "name": "Arrival Radar",
+      "letter": "F",
+      "callsign": "LIT_F_APP",
+      "freq": "135.350",
+      "fallback": [
+        "W",
+        "E"
+      ]
+    },
+    {
+      "code": "N",
+      "name": "Radar North",
+      "letter": "N",
+      "callsign": "LIT_N_APP",
+      "freq": "119.750",
+      "fallback": [
+        "W"
+      ]
+    },
+    {
+      "code": "H",
+      "name": "Radar Hunt",
+      "letter": "H",
+      "callsign": "LIT_H_APP",
+      "freq": "119.850",
+      "fallback": [
+        "E"
+      ]
+    }
+  ],
+  "finals": [
+    "F"
+  ]
+}
